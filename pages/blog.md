@@ -3,3 +3,5 @@
 - ## Posts
 	- [[blog/perché ho smesso di usare i social media]]
 	- [[blog/le implicazioni ambientali della costruzione di un data center]]
+	- [[blog/claude code sandboxing: agents should not be able to scan your filesystem]]
+	-
