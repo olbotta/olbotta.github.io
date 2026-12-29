@@ -10,111 +10,28 @@
   This is the solution I found, it is not guaranteed to be perfect or to work always. If you have some suggestions you can ((6777caea-0acc-47a0-9c2d-5f7d3ce27104))
   #+END_WARNING
 - ## just want the sandbox?
-	- put this text in ~/.claude/settings.json (replace `1000` with your user id, `id -u`)
-	  logseq.order-list-type:: number
-		- ```json
-		  {
-		    "permissions": {
-		      "defaultMode": "auto",
-		      "blockReadsOutsideWorkingDirectories": true,
-		      "disableBypassPermissionsMode": "disable",
-		      "additionalDirectories": ["/tmp/claude-1000"],
-		      "ask": [
-		        "Edit(.claude/**)",
-		        "Bash(git push *)",
-		        "WebFetch"
-		      ],
-		      "deny": [
-		        "Edit(.mcp.json)",
-		        "Edit(.claude/settings.json)",
-		        "Edit(.claude/settings.local.json)",
-		        "Edit(.claude/hooks/**)",
-		        "Edit(.git/hooks/**)",
-		        "Edit(.git/config)",
-		        "Edit(~/.claude/settings.json)",
-		        "Edit(~/.claude/hooks/**)",
-		        "Edit(~/.claude.json)",
-		        "Edit(~/.claude/.credentials.json)",
-		        "Edit(~/.bashrc)",
-		        "Edit(~/.bash_profile)",
-		        "Edit(~/.bash_login)",
-		        "Edit(~/.profile)",
-		        "Edit(~/.zshrc)",
-		        "Edit(~/.zshenv)",
-		        "Edit(~/.gitconfig)",
-		        "Edit(~/.config/git/**)",
-		        "Edit(~/.ssh/**)",
-		        "Edit(~/.local/bin/**)",
-		        "Edit(~/.local/share/applications/**)",
-		        "Edit(~/.config/autostart/**)",
-		        "Edit(~/.config/environment.d/**)",
-		        "Edit(~/.config/systemd/**)"
-		      ]
-		    },
-		    "sandbox": {
-		      "enabled": true,
-		      "failIfUnavailable": true,
-		      "allowUnsandboxedCommands": false,
-		      "filesystem": {
-		        "denyRead": ["/var/tmp", "/tmp"],
-		        "allowRead": ["/tmp/claude-1000"]
-		      }
-		    },
-		    "hooks": {
-		      "PreToolUse": [
-		        {
-		          "matcher": "Edit|Write|NotebookEdit",
-		          "hooks": [
-		            {
-		              "type": "command",
-		              "command": "python3 \"$HOME/.claude/hooks/write-guard.py\"",
-		              "timeout": 10
-		            }
-		          ]
-		        }
-		      ]
-		    }
-		  }
-		  ```
-	- add this hook in ~/.claude/hooks/write-guard.py
-	  logseq.order-list-type:: number
-	  collapsed:: true
-		- ```python
-		  #!/usr/bin/env python3
-		  """PreToolUse: chiede conferma per le scritture fuori dal progetto."""
-		  import json, os, sys
-		  from pathlib import Path
-		  
-		  try:
-		      data = json.load(sys.stdin)
-		      args = data.get("tool_input") or {}
-		      project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or data["cwd"]).resolve()
-		      cwd = Path(data.get("cwd") or project)
-		      claude_dir = Path.home() / ".claude"
-		      allowed = [
-		          project,
-		          claude_dir / "projects" / str(project).replace("/", "-") / "memory",
-		          claude_dir / "plans",
-		          Path(f"/tmp/claude-{os.getuid()}"),
-		      ]
-		      for key in ("file_path", "notebook_path"):
-		          p = args.get(key)
-		          if isinstance(p, str):
-		              target = (cwd / Path(p).expanduser()).resolve()
-		              if not any(target == r or r in target.parents for r in allowed):
-		                  print(json.dumps({"hookSpecificOutput": {
-		                      "hookEventName": "PreToolUse",
-		                      "permissionDecision": "ask",
-		                      "permissionDecisionReason": f"Scrittura fuori dal progetto: {target}"}}))
-		                  break
-		  except Exception as e:
-		      print(f"write-guard: {e}", file=sys.stderr)
-		      sys.exit(2)
-		  ```
-	- optional: put the instructions in ((9b2e4c1a-7f3d-4e8b-a6c5-1d0f2e3b4a59)) in ~/.claude/CLAUDE.md, so Claude works smoothly inside the sandbox
+	- I put my whole setup in a repo: [claude-safe](https://gitlab.com/olbotta/claude-safe). The README explains everything, this is the short version
+	- on Linux, install what the sandbox needs: `sudo apt-get install bubblewrap socat`
 	  logseq.order-list-type:: number
 	- if on Ubuntu you MUST follow the writeup. It introduces useful sandboxing with AppArmor: ((6adb2f3b-58f3-4a1d-a93d-ad2f7638da01))
 	  logseq.order-list-type:: number
+	- in a normal terminal, not inside claude:
+	  logseq.order-list-type:: number
+		- ```bash
+		  git clone https://gitlab.com/olbotta/claude-safe.git
+		  cd claude-safe
+		  python3 install.py --dry-run   # show what would change
+		  python3 install.py
+		  ```
+	- add the sites you want claude to reach to the `WebFetch` lines in ~/.claude/settings.json. They work for bash commands too
+	  logseq.order-list-type:: number
+	- never start claude in your home dir: it would become the working directory, and nothing in it would be protected
+	  logseq.order-list-type:: number
+- ## what do you get?
+	- **the sandbox**: claude can't read or change the rest of your home dir, neither with its tools nor with bash
+	- **claude-safe**: a cloned repo can bring its own hooks and MCP servers, which run outside the sandbox. This script loads a project's configuration only after I approved it: ((462ea868-65a8-4937-957c-020f6fd772cc))
+- ## want more?
+	- the sandbox doesn't hide what is inside the project. For extra safety I also use [Cloakroom](https://github.com/shanjeevrajendran/cloakroom), a plugin that hides secrets and personal data before the model sees them. You install it separately: ((0b97efd6-daae-40ae-bec3-f0007bbf97fa))
 - ## want to know why this works?
 	- this is a writeup written by claude you can use to understand:
 	- [[claude code sandboxing writeup]]
